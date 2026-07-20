@@ -90,6 +90,12 @@ func main() {
 	}
 	if nc != nil {
 		defer natsPublisher.Close()
+		natsConsumer := appnats.NewConsumer(nc, ticketRepo, natsPublisher)
+		if err := natsConsumer.Subscribe(); err != nil {
+			log.Printf("Failed to subscribe %s: %v", appnats.SubjectTicketsCreate, err)
+		} else {
+			log.Printf("Subscribed to NATS subject: %s", appnats.SubjectTicketsCreate)
+		}
 	}
 
 	// ---------------------------------------------------------------------------

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"math"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/models"
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/email"
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/repository"
+	"github.com/Dev2dot-Solutions/dev2-tickets/internal/service"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -26,6 +28,7 @@ type TicketHandler struct {
 // NATSPublisher is the interface the handler needs for NATS events.
 type NATSPublisher interface {
 	PublishCreated(ticket *models.Ticket)
+	PublishCreatedWithOrigin(ticket *models.Ticket, origin string)
 	PublishUpdated(ticket *models.Ticket, changes map[string]models.ChangeDetail)
 	PublishDeleted(ticket *models.Ticket)
 	PublishCommented(ticket *models.Ticket, authorID, body string)
@@ -138,61 +141,22 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validation
-	if !isValidUUID(input.CompanyID) {
-		respondError(w, http.StatusBadRequest, "missing or invalid companyId")
-		return
-	}
-	input.Title = strings.TrimSpace(input.Title)
-	if input.Title == "" {
-		respondError(w, http.StatusBadRequest, "title is required")
-		return
-	}
-	if !isValidUUID(input.CreatedBy) {
-		respondError(w, http.StatusBadRequest, "missing or invalid createdBy")
-		return
-	}
-
-	// Validate type
-	ticketType := models.TicketTypeTask
-	if input.Type != nil {
-		switch *input.Type {
-		case "bug", "feature", "task", "improvement":
-			ticketType = models.TicketType(*input.Type)
-		default:
-			ticketType = models.TicketTypeTask
-		}
-	}
-
-	// Validate and clamp priority
-	priority := 3
-	if input.Priority != nil {
-		priority = clampInt(*input.Priority, 1, 5)
-	}
-
-	// Validate assignedTo if provided
-	if input.AssignedTo != nil && *input.AssignedTo != "" {
-		if !isValidUUID(*input.AssignedTo) {
-			respondError(w, http.StatusBadRequest, "invalid assignedTo")
+	ticket, err := service.CreateTicket(r.Context(), h.ticketRepo, h.natsPublisher, service.CreateTicketInput{
+		CompanyID:        input.CompanyID,
+		Title:            input.Title,
+		Description:      input.Description,
+		Type:             input.Type,
+		Priority:         input.Priority,
+		CreatedBy:        input.CreatedBy,
+		RequireCreatedBy: true,
+		AssignedTo:       input.AssignedTo,
+	})
+	if err != nil {
+		var ve *service.ValidationError
+		if errors.As(err, &ve) {
+			respondError(w, http.StatusBadRequest, ve.Message)
 			return
 		}
-	} else {
-		input.AssignedTo = nil
-	}
-
-	ticket := &models.Ticket{
-		CompanyID:   input.CompanyID,
-		Title:       input.Title,
-		Description: input.Description,
-		Type:        ticketType,
-		Status:      models.TicketStatusOpen,
-		Priority:    priority,
-		CreatedBy:   &input.CreatedBy,
-		AssignedTo:  input.AssignedTo,
-		Tags:        []string{},
-	}
-
-	if err := h.ticketRepo.Create(r.Context(), ticket); err != nil {
 		log.Printf("[tickets] Create error: %v", err)
 		respondError(w, http.StatusInternalServerError, "failed to create ticket")
 		return
@@ -200,9 +164,6 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	// Fire-and-forget: knowledge graph linking
 	go h.natsPublisher.RequestKnowledgeLink(ticket.ID, ticket.Title, stringPtrValue(ticket.Description), ticket.CompanyID)
-
-	// Fire-and-forget: NATS event
-	go h.natsPublisher.PublishCreated(ticket)
 
 	// Fire-and-forget: email notifications to company admins
 	go func() {
@@ -465,21 +426,7 @@ func (h *TicketHandler) Stats(w http.ResponseWriter, r *http.Request) {
 // Helpers
 
 func ticketToResponse(t *models.Ticket) models.TicketResponse {
-	return models.TicketResponse{
-		ID:          t.ID,
-		CompanyID:   t.CompanyID,
-		Title:       t.Title,
-		Description: t.Description,
-		Type:        t.Type,
-		Status:      t.Status,
-		Priority:    t.Priority,
-		CreatedBy:   t.CreatedBy,
-		AssignedTo:  t.AssignedTo,
-		Requirements: t.Requirements,
-		Tags:        t.Tags,
-		CreatedAt:   t.CreatedAt,
-		UpdatedAt:   t.UpdatedAt,
-	}
+	return models.NewTicketResponse(t)
 }
 
 func ticketToFullResponse(t *models.Ticket) models.TicketResponse {

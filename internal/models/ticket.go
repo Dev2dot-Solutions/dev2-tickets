@@ -20,6 +20,7 @@ const (
 	TicketTypeFeature     TicketType = "feature"
 	TicketTypeTask        TicketType = "task"
 	TicketTypeImprovement TicketType = "improvement"
+	TicketTypeRequest     TicketType = "request"
 )
 
 // RequirementWorkflowStatus tracks the requirements intake workflow.
@@ -110,6 +111,25 @@ type TicketResponse struct {
 	LinkedEntityCount int                `json:"linkedEntityCount,omitempty"`
 	CreatedAt         time.Time          `json:"createdAt"`
 	UpdatedAt         time.Time          `json:"updatedAt"`
+}
+
+// NewTicketResponse maps a persisted Ticket to its API/NATS response shape.
+func NewTicketResponse(t *Ticket) TicketResponse {
+	return TicketResponse{
+		ID:           t.ID,
+		CompanyID:    t.CompanyID,
+		Title:        t.Title,
+		Description:  t.Description,
+		Type:         t.Type,
+		Status:       t.Status,
+		Priority:     t.Priority,
+		CreatedBy:    t.CreatedBy,
+		AssignedTo:   t.AssignedTo,
+		Requirements: t.Requirements,
+		Tags:         t.Tags,
+		CreatedAt:    t.CreatedAt,
+		UpdatedAt:    t.UpdatedAt,
+	}
 }
 
 // LinkedEntity represents a knowledge graph entity linked to a ticket.

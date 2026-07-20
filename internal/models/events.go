@@ -19,6 +19,9 @@ type TicketEventData struct {
 	Priority   *int    `json:"priority"`
 	CreatedBy  *string `json:"createdBy,omitempty"`
 	AssignedTo *string `json:"assignedTo,omitempty"`
+	// Origin records where the ticket originated (e.g. "discord", "client",
+	// "developer") when created via the tickets.create request-reply subject.
+	Origin *string `json:"origin,omitempty"`
 }
 
 // ChangeDetail records a field change for audit.
@@ -39,4 +42,21 @@ type KnowledgeLinkRequest struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	CompanyID   string `json:"companyId"`
+}
+
+// TicketCreateRequest is the request payload for the tickets.create
+// request-reply subject, used by agents (e.g. dev2-llm-service) to create
+// real, persisted tickets.
+type TicketCreateRequest struct {
+	CompanyID   string  `json:"companyId"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	Priority    *int    `json:"priority,omitempty"`
+	Type        *string `json:"type,omitempty"`
+	Origin      string  `json:"origin,omitempty"`
+}
+
+// ErrorResponse is the standard error reply shape for request-reply subjects.
+type ErrorResponse struct {
+	Error string `json:"error"`
 }

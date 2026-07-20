@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	SubjectTicketsCreate    = "tickets.create"
 	SubjectTicketsCreated   = "tickets.created"
 	SubjectTicketsUpdated   = "tickets.updated"
 	SubjectTicketsDeleted   = "tickets.deleted"
@@ -38,10 +39,16 @@ func NewPublisher(nc *nats.Conn) *Publisher {
 
 // PublishCreated publishes a ticket.created event.
 func (p *Publisher) PublishCreated(ticket *models.Ticket) {
+	p.PublishCreatedWithOrigin(ticket, "")
+}
+
+// PublishCreatedWithOrigin publishes a ticket.created event, recording the
+// ticket's origin (e.g. "discord", "client", "developer") when known.
+func (p *Publisher) PublishCreatedWithOrigin(ticket *models.Ticket, origin string) {
 	if p.nc == nil {
 		return
 	}
-	event := p.buildEvent("created", ticket, nil, nil)
+	event := p.buildEvent("created", ticket, nil, nil, origin)
 	p.publish(SubjectTicketsCreated, event)
 }
 
@@ -50,7 +57,7 @@ func (p *Publisher) PublishUpdated(ticket *models.Ticket, changes map[string]mod
 	if p.nc == nil {
 		return
 	}
-	event := p.buildEvent("updated", ticket, changes, nil)
+	event := p.buildEvent("updated", ticket, changes, nil, "")
 	p.publish(SubjectTicketsUpdated, event)
 }
 
@@ -59,7 +66,7 @@ func (p *Publisher) PublishDeleted(ticket *models.Ticket) {
 	if p.nc == nil {
 		return
 	}
-	event := p.buildEvent("deleted", ticket, nil, nil)
+	event := p.buildEvent("deleted", ticket, nil, nil, "")
 	p.publish(SubjectTicketsDeleted, event)
 }
 
@@ -71,7 +78,7 @@ func (p *Publisher) PublishCommented(ticket *models.Ticket, authorID, body strin
 	event := p.buildEvent("commented", ticket, nil, &models.EventComment{
 		AuthorID: authorID,
 		Body:     body,
-	})
+	}, "")
 	p.publish(SubjectTicketsCommented, event)
 }
 
@@ -97,23 +104,27 @@ func (p *Publisher) RequestKnowledgeLink(ticketID, title, description, companyID
 	}
 }
 
-func (p *Publisher) buildEvent(action string, ticket *models.Ticket, changes map[string]models.ChangeDetail, comment *models.EventComment) models.TicketEvent {
+func (p *Publisher) buildEvent(action string, ticket *models.Ticket, changes map[string]models.ChangeDetail, comment *models.EventComment, origin string) models.TicketEvent {
 	priority := ticket.Priority
+	data := models.TicketEventData{
+		Title:      ticket.Title,
+		Status:     string(ticket.Status),
+		Type:       string(ticket.Type),
+		Priority:   &priority,
+		CreatedBy:  ticket.CreatedBy,
+		AssignedTo: ticket.AssignedTo,
+	}
+	if origin != "" {
+		data.Origin = &origin
+	}
 	return models.TicketEvent{
 		Action:    action,
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		TicketID:  ticket.ID,
 		CompanyID: ticket.CompanyID,
-		Data: models.TicketEventData{
-			Title:      ticket.Title,
-			Status:     string(ticket.Status),
-			Type:       string(ticket.Type),
-			Priority:   &priority,
-			CreatedBy:  ticket.CreatedBy,
-			AssignedTo: ticket.AssignedTo,
-		},
-		Changes: changes,
-		Comment: comment,
+		Data:      data,
+		Changes:   changes,
+		Comment:   comment,
 	}
 }
 

@@ -28,7 +28,7 @@ type TicketCreator interface {
 
 // CreatedEventPublisher announces a newly created ticket.
 type CreatedEventPublisher interface {
-	PublishCreatedWithOrigin(ticket *models.Ticket, origin string)
+	PublishCreated(ticket *models.Ticket)
 }
 
 // CreateTicketInput carries everything needed to create a ticket, regardless
@@ -44,9 +44,10 @@ type CreateTicketInput struct {
 	// flow). Agent-created tickets via NATS leave CreatedBy empty instead.
 	RequireCreatedBy bool
 	AssignedTo       *string
-	// Origin records where the ticket came from (e.g. "discord", "client",
-	// "developer"). Carried on the tickets.created event, not persisted.
-	Origin string
+	Origin           string
+	SourceUserID     string
+	SourceSessionID  string
+	SourceProjectID  string
 }
 
 // CreateTicket validates, persists and announces a new ticket. It is the
@@ -94,6 +95,15 @@ func CreateTicket(ctx context.Context, repo TicketCreator, pub CreatedEventPubli
 		assignedTo = nil
 	}
 
+	origin := strings.TrimSpace(in.Origin)
+	if origin != "" {
+		switch models.TicketOrigin(origin) {
+		case models.TicketOriginDiscord, models.TicketOriginClient, models.TicketOriginDeveloper:
+		default:
+			return nil, &ValidationError{Message: "invalid origin"}
+		}
+	}
+
 	ticket := &models.Ticket{
 		CompanyID:   in.CompanyID,
 		Title:       title,
@@ -104,6 +114,13 @@ func CreateTicket(ctx context.Context, repo TicketCreator, pub CreatedEventPubli
 		AssignedTo:  assignedTo,
 		Tags:        []string{},
 	}
+	if origin != "" {
+		value := models.TicketOrigin(origin)
+		ticket.Origin = &value
+	}
+	ticket.SourceUserID = optionalString(in.SourceUserID)
+	ticket.SourceSessionID = optionalString(in.SourceSessionID)
+	ticket.SourceProjectID = optionalString(in.SourceProjectID)
 	if in.CreatedBy != "" {
 		createdBy := in.CreatedBy
 		ticket.CreatedBy = &createdBy
@@ -114,10 +131,18 @@ func CreateTicket(ctx context.Context, repo TicketCreator, pub CreatedEventPubli
 	}
 
 	if pub != nil {
-		pub.PublishCreatedWithOrigin(ticket, in.Origin)
+		pub.PublishCreated(ticket)
 	}
 
 	return ticket, nil
+}
+
+func optionalString(value string) *string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 // clampInt restricts a value to [min, max].

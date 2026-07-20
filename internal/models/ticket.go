@@ -23,6 +23,15 @@ const (
 	TicketTypeRequest     TicketType = "request"
 )
 
+// TicketOrigin identifies the channel that created a ticket.
+type TicketOrigin string
+
+const (
+	TicketOriginDiscord   TicketOrigin = "discord"
+	TicketOriginClient    TicketOrigin = "client"
+	TicketOriginDeveloper TicketOrigin = "developer"
+)
+
 // RequirementWorkflowStatus tracks the requirements intake workflow.
 type RequirementWorkflowStatus string
 
@@ -65,6 +74,10 @@ type Ticket struct {
 	Priority     int                 `bson:"priority" json:"priority"`
 	CreatedBy    *string             `bson:"createdBy,omitempty" json:"createdBy,omitempty"`
 	AssignedTo   *string             `bson:"assignedTo,omitempty" json:"assignedTo,omitempty"`
+	Origin          *TicketOrigin       `bson:"origin,omitempty" json:"origin,omitempty"`
+	SourceUserID    *string             `bson:"sourceUserId,omitempty" json:"sourceUserId,omitempty"`
+	SourceSessionID *string             `bson:"sourceSessionId,omitempty" json:"sourceSessionId,omitempty"`
+	SourceProjectID *string             `bson:"sourceProjectId,omitempty" json:"sourceProjectId,omitempty"`
 	Requirements *TicketRequirements `bson:"requirements,omitempty" json:"requirements,omitempty"`
 	Tags         []string            `bson:"tags,omitempty" json:"tags,omitempty"`
 	CreatedAt    time.Time           `bson:"createdAt" json:"createdAt"`
@@ -102,6 +115,10 @@ type TicketResponse struct {
 	Priority          int                `json:"priority"`
 	CreatedBy         *string            `json:"createdBy"`
 	AssignedTo        *string            `json:"assignedTo"`
+	Origin            *TicketOrigin          `json:"origin,omitempty"`
+	SourceUserID      *string                `json:"sourceUserId,omitempty"`
+	SourceSessionID   *string                `json:"sourceSessionId,omitempty"`
+	SourceProjectID   *string                `json:"sourceProjectId,omitempty"`
 	Requirements      *TicketRequirements `json:"requirements,omitempty"`
 	Tags              []string           `json:"tags"`
 	CreatorName       *string            `json:"creatorName,omitempty"`
@@ -125,6 +142,10 @@ func NewTicketResponse(t *Ticket) TicketResponse {
 		Priority:     t.Priority,
 		CreatedBy:    t.CreatedBy,
 		AssignedTo:   t.AssignedTo,
+		Origin:          t.Origin,
+		SourceUserID:    t.SourceUserID,
+		SourceSessionID: t.SourceSessionID,
+		SourceProjectID: t.SourceProjectID,
 		Requirements: t.Requirements,
 		Tags:         t.Tags,
 		CreatedAt:    t.CreatedAt,
@@ -152,6 +173,10 @@ type TicketListItem struct {
 	Priority          int       `json:"priority"`
 	CreatedBy         *string   `json:"createdBy"`
 	AssignedTo        *string   `json:"assignedTo"`
+	Origin            *TicketOrigin `json:"origin,omitempty"`
+	SourceUserID      *string       `json:"sourceUserId,omitempty"`
+	SourceSessionID   *string       `json:"sourceSessionId,omitempty"`
+	SourceProjectID   *string       `json:"sourceProjectId,omitempty"`
 	LinkedEntityCount int       `json:"linkedEntityCount"`
 	CreatedAt         time.Time `json:"createdAt"`
 }

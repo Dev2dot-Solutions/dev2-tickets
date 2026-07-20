@@ -28,7 +28,6 @@ type TicketHandler struct {
 // NATSPublisher is the interface the handler needs for NATS events.
 type NATSPublisher interface {
 	PublishCreated(ticket *models.Ticket)
-	PublishCreatedWithOrigin(ticket *models.Ticket, origin string)
 	PublishUpdated(ticket *models.Ticket, changes map[string]models.ChangeDetail)
 	PublishDeleted(ticket *models.Ticket)
 	PublishCommented(ticket *models.Ticket, authorID, body string)

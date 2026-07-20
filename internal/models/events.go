@@ -13,15 +13,16 @@ type TicketEvent struct {
 
 // TicketEventData holds the core ticket fields for an event.
 type TicketEventData struct {
-	Title      string  `json:"title"`
-	Status     string  `json:"status"`
-	Type       string  `json:"type"`
-	Priority   *int    `json:"priority"`
-	CreatedBy  *string `json:"createdBy,omitempty"`
-	AssignedTo *string `json:"assignedTo,omitempty"`
-	// Origin records where the ticket originated (e.g. "discord", "client",
-	// "developer") when created via the tickets.create request-reply subject.
-	Origin *string `json:"origin,omitempty"`
+	Title           string        `json:"title"`
+	Status          string        `json:"status"`
+	Type            string        `json:"type"`
+	Priority        *int          `json:"priority"`
+	CreatedBy       *string       `json:"createdBy,omitempty"`
+	AssignedTo      *string       `json:"assignedTo,omitempty"`
+	Origin          *TicketOrigin `json:"origin,omitempty"`
+	SourceUserID    *string       `json:"sourceUserId,omitempty"`
+	SourceSessionID *string       `json:"sourceSessionId,omitempty"`
+	SourceProjectID *string       `json:"sourceProjectId,omitempty"`
 }
 
 // ChangeDetail records a field change for audit.
@@ -54,6 +55,13 @@ type TicketCreateRequest struct {
 	Priority    *int    `json:"priority,omitempty"`
 	Type        *string `json:"type,omitempty"`
 	Origin      string  `json:"origin,omitempty"`
+	SourceUserID    string  `json:"sourceUserId,omitempty"`
+	SourceSessionID string  `json:"sourceSessionId,omitempty"`
+	SourceProjectID string  `json:"sourceProjectId,omitempty"`
+	// UserID and SessionID are legacy llm-service aliases. Consumers normalize
+	// them into SourceUserID and SourceSessionID before persistence.
+	UserID    string `json:"userId,omitempty"`
+	SessionID string `json:"sessionId,omitempty"`
 }
 
 // ErrorResponse is the standard error reply shape for request-reply subjects.

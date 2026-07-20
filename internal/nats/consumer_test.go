@@ -89,7 +89,12 @@ func TestHandleCreateSuccess(t *testing.T) {
 		"description": "Clients want a dark theme",
 		"priority": 2,
 		"type": "request",
-		"origin": "discord"
+		"origin": "discord",
+		"sourceUserId": "discord-user",
+		"sourceSessionId": "discord-session",
+		"sourceProjectId": "project-id",
+		"userId": "ignored-legacy-user",
+		"sessionId": "ignored-legacy-session"
 	}`
 
 	reply := decodeReply(t, c.handleCreate([]byte(payload)))
@@ -118,10 +123,73 @@ func TestHandleCreateSuccess(t *testing.T) {
 	if reply["status"] != "open" {
 		t.Fatalf("expected status open, got %v", reply["status"])
 	}
+	if reply["origin"] != "discord" || reply["sourceUserId"] != "discord-user" ||
+		reply["sourceSessionId"] != "discord-session" || reply["sourceProjectId"] != "project-id" {
+		t.Fatalf("expected source attribution in reply, got %v", reply)
+	}
 	if repo.created == nil {
 		t.Fatal("expected ticket to be persisted")
 	}
+	if repo.created.Origin == nil || *repo.created.Origin != models.TicketOriginDiscord ||
+		repo.created.SourceUserID == nil || *repo.created.SourceUserID != "discord-user" ||
+		repo.created.SourceSessionID == nil || *repo.created.SourceSessionID != "discord-session" ||
+		repo.created.SourceProjectID == nil || *repo.created.SourceProjectID != "project-id" {
+		t.Fatalf("expected source attribution to be persisted, got %+v", repo.created)
+	}
 }
+
+func TestHandleCreateNormalizesLegacySourceAliases(t *testing.T) {
+	c, repo := newTestConsumer()
+	reply := decodeReply(t, c.handleCreate([]byte(`{
+		"companyId":"11111111-2222-3333-4444-555555555555",
+		"title":"T",
+		"description":"D",
+		"origin":"developer",
+		"userId":"legacy-user",
+		"sessionId":"legacy-session"
+	}`)))
+
+	if reply["sourceUserId"] != "legacy-user" || reply["sourceSessionId"] != "legacy-session" {
+		t.Fatalf("expected normalized source fields in reply, got %v", reply)
+	}
+	if _, ok := reply["userId"]; ok {
+		t.Fatalf("legacy userId must not be emitted: %v", reply)
+	}
+	if _, ok := reply["sessionId"]; ok {
+		t.Fatalf("legacy sessionId must not be emitted: %v", reply)
+	}
+	if repo.created.SourceUserID == nil || *repo.created.SourceUserID != "legacy-user" ||
+		repo.created.SourceSessionID == nil || *repo.created.SourceSessionID != "legacy-session" {
+		t.Fatalf("expected normalized aliases to be persisted, got %+v", repo.created)
+	}
+}
+
+func TestTicketCreatedEventIncludesSourceAttribution(t *testing.T) {
+	origin := models.TicketOriginClient
+	ticket := &models.Ticket{
+		Origin:          &origin,
+		SourceUserID:    stringPointer("source-user"),
+		SourceSessionID: stringPointer("source-session"),
+		SourceProjectID: stringPointer("source-project"),
+	}
+
+	event := (&Publisher{}).buildEvent("created", ticket, nil, nil)
+	payload, err := json.Marshal(event)
+	if err != nil {
+		t.Fatalf("marshal event: %v", err)
+	}
+	decoded := decodeReply(t, payload)
+	data, ok := decoded["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected event data object, got %v", decoded)
+	}
+	if data["origin"] != "client" || data["sourceUserId"] != "source-user" ||
+		data["sourceSessionId"] != "source-session" || data["sourceProjectId"] != "source-project" {
+		t.Fatalf("expected persisted attribution on created event, got %v", data)
+	}
+}
+
+func stringPointer(value string) *string { return &value }
 
 func TestHandleCreateDefaults(t *testing.T) {
 	c, repo := newTestConsumer()
@@ -145,5 +213,10 @@ func TestHandleCreateDefaults(t *testing.T) {
 	}
 	if repo.created != nil && repo.created.CreatedBy != nil {
 		t.Fatal("agent-created tickets must not set createdBy")
+	}
+	for _, field := range []string{"origin", "sourceUserId", "sourceSessionId", "sourceProjectId"} {
+		if _, ok := reply[field]; ok {
+			t.Fatalf("optional field %s must be omitted when unknown: %v", field, reply)
+		}
 	}
 }

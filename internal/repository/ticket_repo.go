@@ -113,6 +113,10 @@ func (r *TicketMongoRepo) List(ctx context.Context, companyID string, filter Tic
 			Priority:    t.Priority,
 			CreatedBy:   t.CreatedBy,
 			AssignedTo:  t.AssignedTo,
+			Origin:          t.Origin,
+			SourceUserID:    t.SourceUserID,
+			SourceSessionID: t.SourceSessionID,
+			SourceProjectID: t.SourceProjectID,
 			CreatedAt:   t.CreatedAt,
 		}
 	}
@@ -284,6 +288,10 @@ func (r *TicketMongoRepo) GetRecent(ctx context.Context, companyID string, limit
 			Status:    t.Status,
 			Priority:  t.Priority,
 			CreatedBy: t.CreatedBy,
+			Origin:          t.Origin,
+			SourceUserID:    t.SourceUserID,
+			SourceSessionID: t.SourceSessionID,
+			SourceProjectID: t.SourceProjectID,
 			CreatedAt: t.CreatedAt,
 		}
 	}

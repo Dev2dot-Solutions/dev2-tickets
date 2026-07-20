@@ -26,13 +26,11 @@ func (f *fakeCreator) Create(_ context.Context, ticket *models.Ticket) error {
 
 type fakePublisher struct {
 	ticket *models.Ticket
-	origin string
 	calls  int
 }
 
-func (f *fakePublisher) PublishCreatedWithOrigin(ticket *models.Ticket, origin string) {
+func (f *fakePublisher) PublishCreated(ticket *models.Ticket) {
 	f.ticket = ticket
-	f.origin = origin
 	f.calls++
 }
 
@@ -79,6 +77,11 @@ func TestCreateTicketValidation(t *testing.T) {
 			name:    "invalid assignedTo",
 			in:      CreateTicketInput{CompanyID: testCompanyID, Title: "T", AssignedTo: strPtr("nope")},
 			wantErr: "invalid assignedTo",
+		},
+		{
+			name:    "invalid origin",
+			in:      CreateTicketInput{CompanyID: testCompanyID, Title: "T", Origin: "email"},
+			wantErr: "invalid origin",
 		},
 	}
 
@@ -148,6 +151,9 @@ func TestCreateTicketSuccess(t *testing.T) {
 		CreatedBy:        testUserID,
 		RequireCreatedBy: true,
 		Origin:           "discord",
+		SourceUserID:     " source-user ",
+		SourceSessionID:  "source-session",
+		SourceProjectID:  "source-project",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -173,8 +179,17 @@ func TestCreateTicketSuccess(t *testing.T) {
 	if pub.ticket != ticket {
 		t.Fatal("expected the persisted ticket on the event")
 	}
-	if pub.origin != "discord" {
-		t.Fatalf("expected origin discord, got %q", pub.origin)
+	if ticket.Origin == nil || *ticket.Origin != models.TicketOriginDiscord {
+		t.Fatalf("expected persisted origin discord, got %v", ticket.Origin)
+	}
+	if ticket.SourceUserID == nil || *ticket.SourceUserID != "source-user" {
+		t.Fatalf("expected persisted source user ID, got %v", ticket.SourceUserID)
+	}
+	if ticket.SourceSessionID == nil || *ticket.SourceSessionID != "source-session" {
+		t.Fatalf("expected persisted source session ID, got %v", ticket.SourceSessionID)
+	}
+	if ticket.SourceProjectID == nil || *ticket.SourceProjectID != "source-project" {
+		t.Fatalf("expected persisted source project ID, got %v", ticket.SourceProjectID)
 	}
 }
 

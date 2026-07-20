@@ -65,13 +65,25 @@ func (c *Consumer) handleCreate(data []byte) []byte {
 		ticketType = &def
 	}
 
+	sourceUserID := req.SourceUserID
+	if strings.TrimSpace(sourceUserID) == "" {
+		sourceUserID = req.UserID
+	}
+	sourceSessionID := req.SourceSessionID
+	if strings.TrimSpace(sourceSessionID) == "" {
+		sourceSessionID = req.SessionID
+	}
+
 	ticket, err := service.CreateTicket(context.Background(), c.repo, c.publisher, service.CreateTicketInput{
-		CompanyID:   req.CompanyID,
-		Title:       req.Title,
-		Description: &description,
-		Type:        ticketType,
-		Priority:    req.Priority,
-		Origin:      req.Origin,
+		CompanyID:       req.CompanyID,
+		Title:           req.Title,
+		Description:     &description,
+		Type:            ticketType,
+		Priority:        req.Priority,
+		Origin:          req.Origin,
+		SourceUserID:    sourceUserID,
+		SourceSessionID: sourceSessionID,
+		SourceProjectID: req.SourceProjectID,
 	})
 	if err != nil {
 		log.Printf("[nats] %s error: %v", SubjectTicketsCreate, err)

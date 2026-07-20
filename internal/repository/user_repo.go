@@ -52,7 +52,7 @@ func (r *UserMongoRepo) GetByIDs(ctx context.Context, ids []string) ([]models.Us
 
 func (r *UserMongoRepo) GetCompanyOwners(ctx context.Context, companyID string) ([]models.UserInfo, error) {
 	cursor, err := r.coll.Find(ctx, bson.M{
-		"company_id": companyID,
+		"companyId": companyID,
 		"role":       "owner",
 	})
 	if err != nil {

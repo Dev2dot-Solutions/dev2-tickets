@@ -19,7 +19,7 @@ import (
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/database"
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/email"
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/handlers"
-	"github.com/Dev2dot-Solutions/dev2-tickets/internal/nats"
+	appnats "github.com/Dev2dot-Solutions/dev2-tickets/internal/nats"
 	"github.com/Dev2dot-Solutions/dev2-tickets/internal/repository"
 )
 
@@ -48,6 +48,27 @@ func main() {
 	log.Printf("Connected to MongoDB: %s/%s", cfg.MongoURI, cfg.MongoDatabase)
 
 	// ---------------------------------------------------------------------------
+	// Startup migration: snake_case → lowerCamelCase document keys (idempotent)
+	// ---------------------------------------------------------------------------
+	repository.MigrateSnakeToCamel(ctx, mongoDB,
+		[]string{"tickets", "ticket_conversations", "users"},
+		map[string]string{
+			"company_id":      "companyId",
+			"ticket_id":       "ticketId",
+			"author_id":       "authorId",
+			"assigned_to":     "assignedTo",
+			"created_by":      "createdBy",
+			"created_at":      "createdAt",
+			"updated_at":      "updatedAt",
+			"workflow_status": "workflowStatus",
+			"pt_item_key":     "ptItemKey",
+			"synthesized_at":  "synthesizedAt",
+			"asked_by":        "askedBy",
+			"asked_at":        "askedAt",
+			"answered_at":     "answeredAt",
+		})
+
+	// ---------------------------------------------------------------------------
 	// Repositories
 	// ---------------------------------------------------------------------------
 	ticketRepo := repository.NewTicketMongoRepo(mongoDB)
@@ -58,13 +79,13 @@ func main() {
 	// NATS (optional — connects independently)
 	// ---------------------------------------------------------------------------
 	var nc *nats.Conn
-	natsPublisher := nats.NewPublisher(nil) // No-op publisher by default
+	natsPublisher := appnats.NewPublisher(nil) // No-op publisher by default
 
 	if ncConn, err := nats.Connect(cfg.NATSURL); err != nil {
 		log.Printf("NATS not available at %s — continuing without NATS: %v", cfg.NATSURL, err)
 	} else {
 		nc = ncConn
-		natsPublisher = nats.NewPublisher(nc)
+		natsPublisher = appnats.NewPublisher(nc)
 		log.Printf("Connected to NATS: %s", cfg.NATSURL)
 	}
 	if nc != nil {
@@ -102,6 +123,7 @@ func main() {
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
+	r.Use(handlers.AuthMiddleware)
 
 	// Health check
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {

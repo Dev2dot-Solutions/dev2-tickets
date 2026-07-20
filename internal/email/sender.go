@@ -58,7 +58,7 @@ func (s *Sender) SendTicketNotification(params NotificationParams) {
 	}
 
 	subject := s.buildSubject(params)
-	html := s.buildHTML(params)
+	html := s.buildHTML(subject, params)
 
 	msg := gomail.NewMessage()
 	msg.SetHeader("From", fmt.Sprintf("%s <%s>", s.config.FromName, s.config.FromAddr))
@@ -96,7 +96,7 @@ func (s *Sender) buildSubject(p NotificationParams) string {
 	}
 }
 
-func (s *Sender) buildHTML(p NotificationParams) string {
+func (s *Sender) buildHTML(subject string, p NotificationParams) string {
 	ticketURL := fmt.Sprintf("%s/tickets/%s", p.SiteURL, p.TicketID)
 
 	previewLine := ""

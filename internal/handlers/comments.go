@@ -87,7 +87,7 @@ func (h *TicketHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 
 	input.Body = strings.TrimSpace(input.Body)
 	if !isValidUUID(input.AuthorID) {
-		respondError(w, http.StatusBadRequest, "missing or invalid author_id")
+		respondError(w, http.StatusBadRequest, "missing or invalid authorId")
 		return
 	}
 	if input.Body == "" {

@@ -25,7 +25,7 @@ func NewTicketMongoRepo(db *mongo.Database) *TicketMongoRepo {
 }
 
 func (r *TicketMongoRepo) List(ctx context.Context, companyID string, filter TicketFilter) (*models.TicketListResponse, error) {
-	query := bson.M{"company_id": companyID}
+	query := bson.M{"companyId": companyID}
 
 	if filter.Status != nil {
 		query["status"] = *filter.Status
@@ -37,10 +37,10 @@ func (r *TicketMongoRepo) List(ctx context.Context, companyID string, filter Tic
 		query["priority"] = *filter.Priority
 	}
 	if filter.AssignedTo != nil {
-		query["assigned_to"] = *filter.AssignedTo
+		query["assignedTo"] = *filter.AssignedTo
 	}
 	if filter.CreatedBy != nil {
-		query["created_by"] = *filter.CreatedBy
+		query["createdBy"] = *filter.CreatedBy
 	}
 	if filter.Tag != nil {
 		query["tags"] = *filter.Tag
@@ -56,11 +56,11 @@ func (r *TicketMongoRepo) List(ctx context.Context, companyID string, filter Tic
 	}
 
 	// Build sort
-	sortField := "created_at"
+	sortField := "createdAt"
 	sortOrder := -1 // desc
 	switch filter.Sort {
 	case "created_at_asc":
-		sortField = "created_at"
+		sortField = "createdAt"
 		sortOrder = 1
 	case "priority_desc":
 		sortField = "priority"
@@ -69,7 +69,7 @@ func (r *TicketMongoRepo) List(ctx context.Context, companyID string, filter Tic
 		sortField = "status"
 		sortOrder = 1
 	default:
-		sortField = "created_at"
+		sortField = "createdAt"
 		sortOrder = -1
 	}
 
@@ -153,7 +153,7 @@ func (r *TicketMongoRepo) Create(ctx context.Context, ticket *models.Ticket) err
 }
 
 func (r *TicketMongoRepo) Update(ctx context.Context, id string, updates map[string]any) (*models.Ticket, error) {
-	updates["updated_at"] = time.Now().UTC()
+	updates["updatedAt"] = time.Now().UTC()
 
 	var ticket models.Ticket
 	err := r.coll.FindOneAndUpdate(
@@ -181,14 +181,14 @@ func (r *TicketMongoRepo) Delete(ctx context.Context, id string) error {
 
 func (r *TicketMongoRepo) Stats(ctx context.Context, companyID string) (*models.TicketStats, error) {
 	// Total count
-	total, err := r.coll.CountDocuments(ctx, bson.M{"company_id": companyID})
+	total, err := r.coll.CountDocuments(ctx, bson.M{"companyId": companyID})
 	if err != nil {
 		return nil, fmt.Errorf("stats total: %w", err)
 	}
 
 	// By status
 	statusPipeline := bson.A{
-		bson.M{"$match": bson.M{"company_id": companyID}},
+		bson.M{"$match": bson.M{"companyId": companyID}},
 		bson.M{"$group": bson.M{"_id": "$status", "count": bson.M{"$sum": 1}}},
 	}
 	statusCursor, err := r.coll.Aggregate(ctx, statusPipeline)
@@ -210,7 +210,7 @@ func (r *TicketMongoRepo) Stats(ctx context.Context, companyID string) (*models.
 
 	// By type
 	typePipeline := bson.A{
-		bson.M{"$match": bson.M{"company_id": companyID}},
+		bson.M{"$match": bson.M{"companyId": companyID}},
 		bson.M{"$group": bson.M{"_id": "$type", "count": bson.M{"$sum": 1}}},
 	}
 	typeCursor, err := r.coll.Aggregate(ctx, typePipeline)
@@ -231,7 +231,7 @@ func (r *TicketMongoRepo) Stats(ctx context.Context, companyID string) (*models.
 	}
 
 	// Open count
-	open, err := r.coll.CountDocuments(ctx, bson.M{"company_id": companyID, "status": "open"})
+	open, err := r.coll.CountDocuments(ctx, bson.M{"companyId": companyID, "status": "open"})
 	if err != nil {
 		return nil, fmt.Errorf("stats open: %w", err)
 	}
@@ -245,7 +245,7 @@ func (r *TicketMongoRepo) Stats(ctx context.Context, companyID string) (*models.
 }
 
 func (r *TicketMongoRepo) CountByStatus(ctx context.Context, companyID string, status models.TicketStatus) (int64, error) {
-	return r.coll.CountDocuments(ctx, bson.M{"company_id": companyID, "status": string(status)})
+	return r.coll.CountDocuments(ctx, bson.M{"companyId": companyID, "status": string(status)})
 }
 
 func (r *TicketMongoRepo) Exists(ctx context.Context, id string) (bool, error) {
@@ -259,9 +259,9 @@ func (r *TicketMongoRepo) Exists(ctx context.Context, id string) (bool, error) {
 func (r *TicketMongoRepo) GetRecent(ctx context.Context, companyID string, limit int) ([]models.TicketListItem, error) {
 	cursor, err := r.coll.Find(
 		ctx,
-		bson.M{"company_id": companyID},
+		bson.M{"companyId": companyID},
 		options.Find().
-			SetSort(bson.M{"created_at": -1}).
+			SetSort(bson.M{"createdAt": -1}).
 			SetLimit(int64(limit)),
 	)
 	if err != nil {

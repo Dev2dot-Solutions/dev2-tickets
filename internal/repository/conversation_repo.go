@@ -27,8 +27,8 @@ func NewConversationMongoRepo(db *mongo.Database) *ConversationMongoRepo {
 func (r *ConversationMongoRepo) ListByTicket(ctx context.Context, ticketID string) ([]models.TicketConversation, error) {
 	cursor, err := r.coll.Find(
 		ctx,
-		bson.M{"ticket_id": ticketID},
-		options.Find().SetSort(bson.M{"created_at": 1}),
+		bson.M{"ticketId": ticketID},
+		options.Find().SetSort(bson.M{"createdAt": 1}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("list conversations: %w", err)
@@ -61,7 +61,7 @@ func (r *ConversationMongoRepo) Create(ctx context.Context, conv *models.TicketC
 }
 
 func (r *ConversationMongoRepo) DeleteByTicket(ctx context.Context, ticketID string) error {
-	_, err := r.coll.DeleteMany(ctx, bson.M{"ticket_id": ticketID})
+	_, err := r.coll.DeleteMany(ctx, bson.M{"ticketId": ticketID})
 	if err != nil {
 		return fmt.Errorf("delete conversations by ticket: %w", err)
 	}

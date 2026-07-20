@@ -74,9 +74,9 @@ func (h *TicketHandler) Routes(r chi.Router) {
 
 // List handles GET /tickets
 func (h *TicketHandler) List(w http.ResponseWriter, r *http.Request) {
-	companyID := r.URL.Query().Get("company_id")
+	companyID := r.URL.Query().Get("companyId")
 	if !isValidUUID(companyID) {
-		respondError(w, http.StatusBadRequest, "missing or invalid company_id")
+		respondError(w, http.StatusBadRequest, "missing or invalid companyId")
 		return
 	}
 
@@ -97,10 +97,10 @@ func (h *TicketHandler) List(w http.ResponseWriter, r *http.Request) {
 			filter.Priority = &v
 		}
 	}
-	if a := r.URL.Query().Get("assigned_to"); a != "" && isValidUUID(a) {
+	if a := r.URL.Query().Get("assignedTo"); a != "" && isValidUUID(a) {
 		filter.AssignedTo = &a
 	}
-	if c := r.URL.Query().Get("created_by"); c != "" && isValidUUID(c) {
+	if c := r.URL.Query().Get("createdBy"); c != "" && isValidUUID(c) {
 		filter.CreatedBy = &c
 	}
 	if search := r.URL.Query().Get("search"); search != "" {
@@ -140,7 +140,7 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	// Validation
 	if !isValidUUID(input.CompanyID) {
-		respondError(w, http.StatusBadRequest, "missing or invalid company_id")
+		respondError(w, http.StatusBadRequest, "missing or invalid companyId")
 		return
 	}
 	input.Title = strings.TrimSpace(input.Title)
@@ -149,7 +149,7 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isValidUUID(input.CreatedBy) {
-		respondError(w, http.StatusBadRequest, "missing or invalid created_by")
+		respondError(w, http.StatusBadRequest, "missing or invalid createdBy")
 		return
 	}
 
@@ -170,10 +170,10 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 		priority = clampInt(*input.Priority, 1, 5)
 	}
 
-	// Validate assigned_to if provided
+	// Validate assignedTo if provided
 	if input.AssignedTo != nil && *input.AssignedTo != "" {
 		if !isValidUUID(*input.AssignedTo) {
-			respondError(w, http.StatusBadRequest, "invalid assigned_to")
+			respondError(w, http.StatusBadRequest, "invalid assignedTo")
 			return
 		}
 	} else {
@@ -329,17 +329,17 @@ func (h *TicketHandler) Update(w http.ResponseWriter, r *http.Request) {
 		if *update.AssignedTo == "" {
 			// Unassign
 			if ticket.AssignedTo != nil {
-				updates["assigned_to"] = nil
-				changes["assigned_to"] = models.ChangeDetail{From: *ticket.AssignedTo, To: nil}
+				updates["assignedTo"] = nil
+				changes["assignedTo"] = models.ChangeDetail{From: *ticket.AssignedTo, To: nil}
 			}
 		} else {
 			if !isValidUUID(*update.AssignedTo) {
-				respondError(w, http.StatusBadRequest, "invalid assigned_to")
+				respondError(w, http.StatusBadRequest, "invalid assignedTo")
 				return
 			}
 			if ticket.AssignedTo == nil || *ticket.AssignedTo != *update.AssignedTo {
-				updates["assigned_to"] = *update.AssignedTo
-				changes["assigned_to"] = models.ChangeDetail{From: ticket.AssignedTo, To: *update.AssignedTo}
+				updates["assignedTo"] = *update.AssignedTo
+				changes["assignedTo"] = models.ChangeDetail{From: ticket.AssignedTo, To: *update.AssignedTo}
 			}
 		}
 	}
@@ -440,9 +440,9 @@ func (h *TicketHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 // Stats handles GET /tickets/stats
 func (h *TicketHandler) Stats(w http.ResponseWriter, r *http.Request) {
-	companyID := r.URL.Query().Get("company_id")
+	companyID := r.URL.Query().Get("companyId")
 	if !isValidUUID(companyID) {
-		respondError(w, http.StatusBadRequest, "missing or invalid company_id")
+		respondError(w, http.StatusBadRequest, "missing or invalid companyId")
 		return
 	}
 

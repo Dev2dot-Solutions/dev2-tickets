@@ -31,7 +31,7 @@ func (h *TicketHandler) SubmitRequirements(w http.ResponseWriter, r *http.Reques
 
 	var body struct {
 		Answers []struct {
-			QuestionID string `json:"question_id"`
+			QuestionID string `json:"questionId"`
 			Answer     string `json:"answer"`
 		} `json:"answers"`
 	}
@@ -106,6 +106,7 @@ func (h *TicketHandler) RequestRequirements(ticketID string, questions []models.
 	// Note: In a real HTTP handler, this would be called with context.
 	// For NATS-initiated calls, we'd use a background context.
 	_ = ticket
+	_ = err
 	_ = questions
 	_ = askedBy
 	// This is a placeholder — full implementation requires context passing.

@@ -130,6 +130,13 @@ func main() {
 		MaxAge:           300,
 	}))
 	r.Use(handlers.AuthMiddleware)
+	if os.Getenv("AUTHENTIK_ISSUER") == "" {
+		if os.Getenv("SERVICE_API_KEY") == "" {
+			log.Printf("[auth] WARNING: AUTHENTIK_ISSUER is not set and SERVICE_API_KEY is unset — JWT-authenticated routes will return 503 and no API key fallback is configured")
+		} else {
+			log.Printf("[auth] WARNING: AUTHENTIK_ISSUER is not set — JWT auth is disabled; only SERVICE_API_KEY auth will work")
+		}
+	}
 
 	// Health check
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {

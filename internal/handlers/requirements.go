@@ -28,6 +28,9 @@ func (h *TicketHandler) SubmitRequirements(w http.ResponseWriter, r *http.Reques
 		respondError(w, http.StatusNotFound, "ticket not found")
 		return
 	}
+	if !enforceCompanyScope(w, r, ticket.CompanyID) {
+		return
+	}
 
 	var body struct {
 		Answers []struct {

@@ -240,6 +240,10 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		sub, _ := claims["sub"].(string)
 		email, _ := claims["email"].(string)
 		name, _ := claims["name"].(string)
+		companyID, _ := claims["companyId"].(string)
+		if companyID == "" {
+			companyID, _ = claims["company_id"].(string)
+		}
 
 		// Check admin group
 		isAdmin := false
@@ -254,6 +258,9 @@ func AuthMiddleware(next http.Handler) http.Handler {
 
 		// Set claims on context
 		ctx := context.WithValue(r.Context(), ContextUserID, sub)
+		if companyID != "" {
+			ctx = context.WithValue(ctx, ContextCompanyID, companyID)
+		}
 		ctx = context.WithValue(ctx, ContextUserEmail, email)
 		ctx = context.WithValue(ctx, ContextUserName, name)
 		ctx = context.WithValue(ctx, ContextIsAdmin, isAdmin)
@@ -270,10 +277,40 @@ func GetUserID(r *http.Request) string {
 	return ""
 }
 
+// GetCompanyID extracts the company identity from the request context.
+// Not all tokens carry one: service API key callers and admin tokens are
+// not bound to a single company.
+func GetCompanyID(r *http.Request) string {
+	if v, ok := r.Context().Value(ContextCompanyID).(string); ok {
+		return v
+	}
+	return ""
+}
+
 // GetIsAdmin extracts the admin status from the request context.
 func GetIsAdmin(r *http.Request) bool {
 	if v, ok := r.Context().Value(ContextIsAdmin).(bool); ok {
 		return v
 	}
 	return false
+}
+
+// enforceCompanyScope checks that the requested companyId is within the
+// caller's scope. Service API key callers and members of the dev2-admins
+// group are unrestricted (both carry ContextIsAdmin=true). All other
+// callers may only access the company named by their JWT companyId claim.
+// Returns true when the request may proceed; otherwise writes a 403 and
+// returns false.
+func enforceCompanyScope(w http.ResponseWriter, r *http.Request, requestedCompanyID string) bool {
+	if GetIsAdmin(r) {
+		return true
+	}
+	claimCompanyID := GetCompanyID(r)
+	if claimCompanyID == "" || requestedCompanyID == "" || claimCompanyID != requestedCompanyID {
+		log.Printf("[authz] denied %s %s: user=%q company claim=%q requested=%q",
+			r.Method, r.URL.Path, GetUserID(r), claimCompanyID, requestedCompanyID)
+		respondError(w, http.StatusForbidden, "forbidden: company scope mismatch")
+		return false
+	}
+	return true
 }

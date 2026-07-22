@@ -28,6 +28,9 @@ func (h *TicketHandler) ListComments(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusNotFound, "ticket not found")
 		return
 	}
+	if !enforceCompanyScope(w, r, ticket.CompanyID) {
+		return
+	}
 
 	convs, err := h.conversationRepo.ListByTicket(r.Context(), ticketID)
 	if err != nil {
@@ -76,6 +79,9 @@ func (h *TicketHandler) CreateComment(w http.ResponseWriter, r *http.Request) {
 	}
 	if ticket == nil {
 		respondError(w, http.StatusNotFound, "ticket not found")
+		return
+	}
+	if !enforceCompanyScope(w, r, ticket.CompanyID) {
 		return
 	}
 

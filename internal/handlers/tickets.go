@@ -81,6 +81,9 @@ func (h *TicketHandler) List(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "missing or invalid companyId")
 		return
 	}
+	if !enforceCompanyScope(w, r, companyID) {
+		return
+	}
 
 	filter := repository.TicketFilter{
 		Sort:   r.URL.Query().Get("sort"),
@@ -137,6 +140,9 @@ func (h *TicketHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var input models.TicketInput
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		respondError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if !enforceCompanyScope(w, r, input.CompanyID) {
 		return
 	}
 
@@ -205,6 +211,9 @@ func (h *TicketHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusNotFound, "ticket not found")
 		return
 	}
+	if !enforceCompanyScope(w, r, ticket.CompanyID) {
+		return
+	}
 
 	resp := ticketToFullResponse(ticket)
 
@@ -261,6 +270,9 @@ func (h *TicketHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if ticket == nil {
 		respondError(w, http.StatusNotFound, "ticket not found")
+		return
+	}
+	if !enforceCompanyScope(w, r, ticket.CompanyID) {
 		return
 	}
 
@@ -379,6 +391,9 @@ func (h *TicketHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusNotFound, "ticket not found")
 		return
 	}
+	if !enforceCompanyScope(w, r, ticket.CompanyID) {
+		return
+	}
 
 	// Fire-and-forget: NATS event
 	go h.natsPublisher.PublishDeleted(ticket)
@@ -403,6 +418,9 @@ func (h *TicketHandler) Stats(w http.ResponseWriter, r *http.Request) {
 	companyID := r.URL.Query().Get("companyId")
 	if !isValidUUID(companyID) {
 		respondError(w, http.StatusBadRequest, "missing or invalid companyId")
+		return
+	}
+	if !enforceCompanyScope(w, r, companyID) {
 		return
 	}
 
